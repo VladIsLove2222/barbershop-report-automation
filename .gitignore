@@ -1,0 +1,25 @@
+# Секреты
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+
+# Реальные данные
+backup/
+signatures/
+*.xlsx
+!templates/*.xlsx
+
+# Локальные скрипты запуска
+Закрыть_смену.bat
+*.bat
