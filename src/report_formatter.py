@@ -26,7 +26,7 @@ def format_shift_report(s: ShiftSummary) -> str:
                  Безнал − Перевод, если перевод != 0
       Сумма в кассе передана уже уменьшенной на расходы (логика в main.py).
     """
-    cashless = s.revenue_total - s.cash - s.transfer_sberbank
+    cashless = s.revenue_total - s.cash
 
     if s.transfer_sberbank == 0:
         terminal = cashless
