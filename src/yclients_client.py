@@ -64,6 +64,27 @@ class YclientsClient:
             page += 1
         return all_records
 
+    def get_schedule_dates(self, staff_id: int, start: date, end: date, min_hours: float = 6.0) -> set[date]:
+        """Возвращает даты из расписания где суммарно отработано >= min_hours."""
+        url = (
+            f"{self.base}/company/{self.cid}/staff/schedule"
+            f"?start_date={start.isoformat()}&end_date={end.isoformat()}"
+            f"&staff_ids[]={staff_id}"
+        )
+        r = requests.get(url, headers=self.headers, timeout=60)
+        r.raise_for_status()
+        data = r.json().get("data", []) or []
+    
+        result = set()
+        for day in data:
+            total_minutes = 0
+            for slot in day.get("slots", []):
+                fh, fm = map(int, slot["from"].split(":"))
+                th, tm = map(int, slot["to"].split(":"))
+                total_minutes += (th * 60 + tm) - (fh * 60 + fm)
+            if total_minutes / 60 >= min_hours:
+                result.add(date.fromisoformat(day["date"]))
+        return result
     # ---------- агрегация ----------
 
     def get_master_stats(self, today: date) -> dict[str, MasterStats]:
@@ -134,8 +155,18 @@ class YclientsClient:
                 m.sales += len(rec.get("goods_transactions", []) or [])
 
         # Заливаем рабочие дни в итоговую статистику
+                # Стало:
+        staff_map = self.get_staff_map()
+        yclients_name_by_excel = {v: k for k, v in config.YCLIENTS_TO_EXCEL_NAMES.items() if v}
+        
         for excel_name, dates_set in work_dates.items():
-            stats[excel_name].work_days = len(dates_set)
+            y_name = yclients_name_by_excel.get(excel_name)
+            staff_id = staff_map.get(y_name) if y_name else None
+            if staff_id:
+                schedule_dates = self.get_schedule_dates(staff_id, month_start, today)
+                stats[excel_name].work_days = len(dates_set & schedule_dates)
+            else:
+                stats[excel_name].work_days = len(dates_set)
 
         if unknown_staff:
             print("\n[yclients_client] ВНИМАНИЕ: неизвестные имена из API:")
