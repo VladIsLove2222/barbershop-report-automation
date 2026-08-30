@@ -1,115 +1,97 @@
 # Barbershop Reports Automation
 
-Автоматизация ежедневной отчётности для барбершопа: 
-сокращает время закрытия смены с **~15 минут до ~30 секунд**.
+Automates daily reporting for a barbershop: cuts shift close-out time from **~15 minutes to ~30 seconds**.
 
-## Что делает
+## What It Does
 
-Закрытие смены администратором барбершопа сводилось к рутине: 
-просмотр данных в yclients, вычисления, заполнение нескольких 
-Excel-файлов, формирование текстового отчёта, отправка скриншотов 
-таблиц в Telegram. Скрипт делает всё это автоматически по одному клику.
+Closing a shift used to be a manual routine for the barbershop administrator: reviewing data in yclients, doing calculations, filling in several Excel files, composing a text report, and sending table screenshots to Telegram. The script does all of this automatically with a single run.
 
-### Источники данных
-- **yclients API** — выручка по мастерам, записи, доп-услуги, 
-  товары, кассовые транзакции
-- **Локальные Excel-файлы** — журнал опозданий
+### Data Sources
+- **yclients API** — revenue per stylist, appointments, add-on services, product sales, cash transactions
+- **Local Excel files** — lateness log
 
-### Результаты
-- Подсчёт планов с фактической выручкой, СДВ, опозданиями
-- Обновление кассы (с учётом расходов)
-- Текстовый отчёт смены в формате для Telegram
-- Скриншоты таблиц через COM-автоматизацию Excel
+### Output
+- Plan vs. actual revenue, average check, lateness calculations
+- Cash register update (accounting for expenses)
+- Text shift report formatted for Telegram
+- Table screenshots via Excel COM automation
 
-## Стек
+## Tech Stack
 
 - **Python 3.13**
-- **requests** — REST API yclients
-- **openpyxl** — работа с Excel-файлами
-- **pywin32** — COM-интеграция с MS Excel для скриншотов
-- **pyperclip / win32clipboard** — буфер обмена Windows
-- **pytest** — юнит-тесты
-- **python-dotenv** — управление секретами
+- **requests** — yclients REST API
+- **openpyxl** — Excel file handling
+- **pywin32** — COM integration with MS Excel for screenshots
+- **pyperclip / win32clipboard** — Windows clipboard
+- **pytest** — unit tests
+- **python-dotenv** — secrets management
 
-## Архитектура
+## Architecture
 
-\`\`\`
+```
 barbershop_report/
-├── config.py             # конфигурация: пути, маппинги, шаблоны
-├── main.py               # точка входа
-├── check_yclients.py     # утилита проверки доступа к API
+├── config.py               # configuration: paths, mappings, templates
+├── main.py                 # entry point
+├── check_yclients.py       # API access check utility
 ├── src/
-│   ├── data_models.py    # dataclasses (MasterStats, ShiftSummary)
-│   ├── yclients_client.py # клиент REST API yclients
-│   ├── excel_writer.py   # запись в Excel-файлы
-│   ├── excel_screenshot.py # скриншоты диапазонов через COM
-│   └── report_formatter.py # форматирование текста для Telegram
+│   ├── data_models.py      # dataclasses (MasterStats, ShiftSummary)
+│   ├── yclients_client.py  # yclients REST API client
+│   ├── excel_writer.py     # writing to Excel files
+│   ├── excel_screenshot.py # range screenshots via COM
+│   └── report_formatter.py # text formatting for Telegram
 └── tests/
     └── test_excel_writer.py
-\`\`\`
+```
 
-## Технические решения и компромиссы
+## Technical Decisions and Trade-offs
 
-### Принцип минимальных привилегий
-API-токен запрашивает только read-доступ к необходимым разделам 
-(аналитика, журнал записи, склад). Никаких прав на запись или 
-управление транзакциями.
+### Principle of least privilege
+The API token requests read-only access to the required sections only (analytics, appointment log, inventory). No write access or transaction management rights.
 
-### Маппинг имён
-yclients и внутренние Excel-файлы используют разные форматы имён 
-(Фамилия Имя» vs «Сокращенное имя»). Маппинг вынесен в config 
-для лёгкого расширения.
+### Name mapping
+yclients and the internal Excel files use different name formats ("Last name First name" vs. "Short name"). The mapping lives in `config` for easy extension.
 
-### Обработка дат в журнале
-Даты в одном из Excel-файлов хранятся в нестандартном текстовом 
-формате (`12.апр`). Реализован отдельный парсер с поддержкой 
-datetime, date и текстового формата.
+### Date handling in the log
+Dates in one of the Excel files are stored in a non-standard text format (`12.апр`). A dedicated parser was built to support `datetime`, `date`, and the text format.
 
-### Идемпотентность
-Скрипт можно запустить дважды за день — данные за месяц всё равно 
-тянутся целиком из API, без накопительных эффектов. У мастеров 
-без записей данные не затираются.
+### Idempotency
+The script can be run twice in the same day — monthly data is always pulled in full from the API, with no cumulative effects. Stylists with no appointments don't have their data overwritten.
 
-## Установка
+## Installation
 
-\`\`\`bash
-git clone https://github.com/yourname/barbershop-report.git
-cd barbershop-report
+```bash
+git clone https://github.com/VladIsLove2222/barbershop-report-automation.git
+cd barbershop-report-automation
 pip install -r requirements.txt
-cp .env.example .env  # затем заполни своими токенами
-\`\`\`
+cp .env.example .env  # then fill in your tokens
+```
 
-В `config.py` укажи:
-- `BASE_DIR` — путь к папке с Excel-файлами
-- `MASTERS_PLAN` — планы по сотрудникам
-- `YCLIENTS_TO_EXCEL_NAMES` — маппинг имён
+In `config.py`, set:
+- `BASE_DIR` — path to the folder with Excel files
+- `MASTERS_PLAN` — per-employee plans
+- `YCLIENTS_TO_EXCEL_NAMES` — name mapping
 
-## Запуск
+## Running
 
-\`\`\`bash
-python check_yclients.py   # проверка связи с API
-python main.py             # закрытие смены
-pytest tests/              # юнит-тесты
-\`\`\`
+```bash
+python check_yclients.py   # check API connectivity
+python main.py              # close out the shift
+pytest tests/               # unit tests
+```
 
-## Что было сложного
+## Challenges
 
-- yclients API возвращает 403 при правильных токенах, если 
-  системный пользователь не подключён к филиалу через UI 
-  (не задокументировано)
-- Поле статуса записи `attendance` отдаёт `1` для обычно 
-  пришедших клиентов, не `2` как в формальной документации
-- Кодировки между Windows cmd (cp1251) и UTF-8 в файлах
-- Excel блокирует файл, если он открыт пользователем — 
-  нужна обработка PermissionError
+- The yclients API returns 403 with valid tokens if the system user isn't connected to the branch via the UI (undocumented behavior)
+- The appointment status field `attendance` returns `1` for customers who showed up, not `2` as stated in the official documentation
+- Encoding mismatches between Windows cmd (cp1251) and UTF-8 files
+- Excel locks the file if it's open by a user — required handling `PermissionError`
 
-## Тестирование
+## Testing
 
-- Юнит-тесты на `excel_writer` с временными файлами 
-  и моками через `pytest`
-- Покрытие: запись в кассу, подсчёт опозданий, форматирование дат
-- Запуск: `pytest tests/ -v`
+- Unit tests for `excel_writer` using temporary files and mocks via `pytest`
+- Coverage: cash register updates, lateness calculation, date formatting
+- Run with: `pytest tests/ -v`
 
-## Лицензия
+## License
 
 MIT
